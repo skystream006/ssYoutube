@@ -41,6 +41,9 @@ playback extraction is separate and anonymous.
   **ExoPlayer (adaptive)**, saved across restarts. Existing mpv-on/off choices migrate
   to mpv/web respectively; ExoPlayer is opt-in. Switching stops native playback (including
   the miniplayer and pending extraction), releases the old engine, and reloads the page.
+  The web player's fullscreen button expands video inside the app and hides system bars;
+  Android Back exits fullscreen before navigating. Preferences remains available above
+  fullscreen video.
   **Enable adblocking** is available only with the web player and starts off. The choice is
   saved across restarts. Either native engine disables adblocking and hides its controls,
   without forgetting that choice; returning to the web player restores it. Changing adblocking reloads the

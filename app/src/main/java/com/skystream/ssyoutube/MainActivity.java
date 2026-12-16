@@ -603,6 +603,8 @@ public class MainActivity extends AppCompatActivity {
     private boolean patchedAdBlockingEnabled;
     private WebAdBlocker adBlocker;
     private boolean playerFullscreen;
+    private View webFullscreenView;
+    private WebChromeClient.CustomViewCallback webFullscreenCallback;
     private boolean playerMinimized;
     private boolean activityResumed;
     private String closedVideoId;
@@ -781,6 +783,7 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         setIntent(intent);
+        hideWebFullscreen();
         closedVideoId = null;
         lastPlaybackKey = null;
         setPlayerFullscreen(false);
@@ -872,6 +875,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         destroying = true;
+        hideWebFullscreen();
         logActivity("onDestroy");
         if (preferenceDialog != null) {
             preferenceDialog.dismiss();
@@ -908,6 +912,10 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         logActivity("onKeyDown keyCode=" + keyCode);
+        if (keyCode == KeyEvent.KEYCODE_BACK && webFullscreenView != null) {
+            hideWebFullscreen();
+            return true;
+        }
         if (keyCode == KeyEvent.KEYCODE_BACK && playerFullscreen) {
             setPlayerFullscreen(false);
             return true;
@@ -924,7 +932,15 @@ public class MainActivity extends AppCompatActivity {
         }
         playerFullscreen = fullscreen;
         if (fullscreen) {
+            hideWebFullscreen();
             playerMinimized = false;
+        }
+        setImmersiveFullscreen(fullscreen);
+        updatePlayerLayout();
+    }
+
+    private void setImmersiveFullscreen(boolean fullscreen) {
+        if (fullscreen) {
             originalSystemUiVisibility = getWindow().getDecorView().getSystemUiVisibility();
             getWindow().getDecorView().setSystemUiVisibility(
                     View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
@@ -935,7 +951,41 @@ public class MainActivity extends AppCompatActivity {
         } else {
             getWindow().getDecorView().setSystemUiVisibility(originalSystemUiVisibility);
         }
+    }
+
+    private void hideWebFullscreen() {
+        if (webFullscreenView == null) {
+            return;
+        }
+        View customView = webFullscreenView;
+        WebChromeClient.CustomViewCallback callback = webFullscreenCallback;
+        webFullscreenView = null;
+        webFullscreenCallback = null;
+        rootContainer.removeView(customView);
+        setImmersiveFullscreen(false);
         updatePlayerLayout();
+        callback.onCustomViewHidden();
+    }
+
+    class YouTubeWebChromeClient extends WebChromeClient {
+        @Override
+        public void onShowCustomView(View view, CustomViewCallback callback) {
+            if (destroying || webFullscreenView != null || playerFullscreen) {
+                callback.onCustomViewHidden();
+                return;
+            }
+            webFullscreenView = view;
+            webFullscreenCallback = callback;
+            rootContainer.addView(view, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            setImmersiveFullscreen(true);
+            updatePlayerLayout();
+        }
+
+        @Override
+        public void onHideCustomView() {
+            hideWebFullscreen();
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -972,7 +1022,7 @@ public class MainActivity extends AppCompatActivity {
         updatePageElementBlocking(view);
         installBackgroundAudio(view);
         view.setWebViewClient(new YouTubeWebViewClient());
-        view.setWebChromeClient(new WebChromeClient());
+        view.setWebChromeClient(new YouTubeWebChromeClient());
     }
 
     private void installPlaybackRouting(WebView view) {
@@ -1016,6 +1066,7 @@ public class MainActivity extends AppCompatActivity {
         if (playbackEngine == engine) {
             return;
         }
+        hideWebFullscreen();
         closeNativePlayback(false);
         playbackEngine = engine;
         prefs.edit().putString(KEY_PLAYBACK_ENGINE, engine.preference).apply();
@@ -1425,7 +1476,8 @@ public class MainActivity extends AppCompatActivity {
         nativePlayer.setVisibility(visible ? View.VISIBLE : View.GONE);
         nativePlayer.setFullscreen(playerFullscreen);
         nativePlayer.setMinimized(playerMinimized);
-        webView.setVisibility(playerFullscreen ? View.INVISIBLE : View.VISIBLE);
+        webView.setVisibility(playerFullscreen || webFullscreenView != null
+                ? View.INVISIBLE : View.VISIBLE);
         int width = rootContainer.getWidth();
         int height = rootContainer.getHeight();
         int toolbar = Math.round(48 * getResources().getDisplayMetrics().density);
@@ -1458,6 +1510,9 @@ public class MainActivity extends AppCompatActivity {
             webView.setLayoutParams(webParams);
         }
         nativePlayer.bringToFront();
+        if (webFullscreenView != null) {
+            webFullscreenView.bringToFront();
+        }
         statsOverlay.bringToFront();
         settingsButton.bringToFront();
         FrameLayout.LayoutParams settingsParams =
@@ -2345,6 +2400,7 @@ public class MainActivity extends AppCompatActivity {
         @Override
         public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
             super.onPageStarted(view, url, favicon);
+            hideWebFullscreen();
             webAudioActive = false;
             webBackgroundAudioAvailable = backgroundAudioScriptSource != null;
             adBlocker.onPage(view, url);
