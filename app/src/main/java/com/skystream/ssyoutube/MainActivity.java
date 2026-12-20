@@ -10,6 +10,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
+import android.content.pm.ActivityInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
@@ -93,6 +94,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String KEY_ADBLOCKING_ENABLED = "adblocking_enabled";
     private static final String KEY_PATCHED_ADBLOCKING_ENABLED = "patched_adblocking_enabled";
     private static final String KEY_BACKGROUND_AUDIO_ENABLED = "background_audio_enabled";
+    private static final String KEY_FULLSCREEN_LANDSCAPE_ENABLED = "fullscreen_landscape_enabled";
     private static final String KEY_RELATED_HIDDEN = "related_hidden";
     private static final String KEY_HEADER_HIDDEN = "header_hidden";
     private static final String KEY_LOGGING_ENABLED = "logging_enabled";
@@ -626,6 +628,8 @@ public class MainActivity extends AppCompatActivity {
     private boolean updatesResumed;
     private Logger logger;
     private int originalSystemUiVisibility;
+    private int originalRequestedOrientation;
+    private boolean fullscreenLandscapeEnabled = Preferences.DEFAULT_FULLSCREEN_LANDSCAPE;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -639,6 +643,8 @@ public class MainActivity extends AppCompatActivity {
                 Preferences.DEFAULT_PATCHED_ADBLOCKING);
         backgroundAudioEnabled = prefs.getBoolean(KEY_BACKGROUND_AUDIO_ENABLED,
                 Preferences.DEFAULT_BACKGROUND_AUDIO);
+        fullscreenLandscapeEnabled = prefs.getBoolean(KEY_FULLSCREEN_LANDSCAPE_ENABLED,
+                Preferences.DEFAULT_FULLSCREEN_LANDSCAPE);
         for (PageElementBlockingScript.Option option : PageElementBlockingScript.Option.values()) {
             if (prefs.getBoolean(option.preferenceKey, option.defaultEnabled)) {
                 blockedPageElements.add(option);
@@ -942,6 +948,8 @@ public class MainActivity extends AppCompatActivity {
     private void setImmersiveFullscreen(boolean fullscreen) {
         if (fullscreen) {
             originalSystemUiVisibility = getWindow().getDecorView().getSystemUiVisibility();
+            originalRequestedOrientation = getRequestedOrientation();
+            applyFullscreenOrientation();
             getWindow().getDecorView().setSystemUiVisibility(
                     View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                             | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
@@ -950,6 +958,21 @@ public class MainActivity extends AppCompatActivity {
                             | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         } else {
             getWindow().getDecorView().setSystemUiVisibility(originalSystemUiVisibility);
+            setRequestedOrientation(originalRequestedOrientation);
+        }
+    }
+
+    private void applyFullscreenOrientation() {
+        setRequestedOrientation(fullscreenLandscapeEnabled
+                ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                : ActivityInfo.SCREEN_ORIENTATION_LOCKED);
+    }
+
+    private void setFullscreenLandscapeEnabled(boolean enabled) {
+        fullscreenLandscapeEnabled = enabled;
+        prefs.edit().putBoolean(KEY_FULLSCREEN_LANDSCAPE_ENABLED, enabled).apply();
+        if (playerFullscreen || webFullscreenView != null) {
+            applyFullscreenOrientation();
         }
     }
 
@@ -1791,6 +1814,10 @@ public class MainActivity extends AppCompatActivity {
         Spinner languageSpinner = content.findViewById(R.id.language_spinner);
         Spinner themeSpinner = content.findViewById(R.id.theme_spinner);
         Spinner siteModeSpinner = content.findViewById(R.id.site_mode_spinner);
+        Switch fullscreenLandscapeToggle = content.findViewById(R.id.fullscreen_landscape_toggle);
+        fullscreenLandscapeToggle.setChecked(fullscreenLandscapeEnabled);
+        fullscreenLandscapeToggle.setOnCheckedChangeListener((button, checked) ->
+                setFullscreenLandscapeEnabled(checked));
         TextView advancedToggle = content.findViewById(R.id.advanced_toggle);
         View advancedSettings = content.findViewById(R.id.advanced_settings);
         advancedToggle.setOnClickListener(v -> {

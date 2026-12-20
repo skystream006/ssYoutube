@@ -2,6 +2,9 @@ package com.skystream.ssyoutube;
 
 import static org.junit.Assert.*;
 
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -29,11 +32,15 @@ public class WebFullscreenTest {
     private ImageButton settings;
     private TextView stats;
     private WebChromeClient chrome;
+    private SharedPreferences prefs;
 
     @Before
     public void setUp() {
         // Attach without onCreate: these tests must not start update checks or extraction.
         activity = Robolectric.buildActivity(MainActivity.class).get();
+        prefs = activity.getSharedPreferences("ssyoutube_prefs", Context.MODE_PRIVATE);
+        prefs.edit().clear().commit();
+        ReflectionHelpers.setField(activity, "prefs", prefs);
         root = new FrameLayout(activity);
         webView = new PlaybackWebView(activity, null);
         nativePlayer = new NativePlayerView(activity, PlaybackEngine.EXOPLAYER,
@@ -130,5 +137,87 @@ public class WebFullscreenTest {
         chrome.onShowCustomView(rejected, () -> hidden[0]++);
         assertNull(rejected.getParent());
         assertEquals(3, hidden[0]);
+    }
+
+    @Test
+    public void webFullscreenDefaultsToLandscapeAndRestoresPreviousOrientation() {
+        activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
+        chrome.onShowCustomView(new FrameLayout(activity), () -> { });
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
+                activity.getRequestedOrientation());
+        chrome.onHideCustomView();
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_FULL_USER,
+                activity.getRequestedOrientation());
+    }
+
+    @Test
+    public void savedSettingChangesActiveWebFullscreenWithoutLosingExitOrientation() {
+        activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        setLandscape(false);
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
+                activity.getRequestedOrientation());
+        assertFalse(prefs.getBoolean("fullscreen_landscape_enabled", true));
+        chrome.onShowCustomView(new FrameLayout(activity), () -> { });
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_LOCKED, activity.getRequestedOrientation());
+        setLandscape(true);
+        assertTrue(prefs.getBoolean("fullscreen_landscape_enabled", false));
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
+                activity.getRequestedOrientation());
+        setLandscape(false);
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_LOCKED, activity.getRequestedOrientation());
+        chrome.onHideCustomView();
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
+                activity.getRequestedOrientation());
+    }
+
+    @Test
+    public void nativeFullscreenUsesSameSettingAcrossWebToNativeTransition() {
+        activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
+        chrome.onShowCustomView(new FrameLayout(activity), () -> { });
+        setNativeFullscreen(true);
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
+                activity.getRequestedOrientation());
+        setLandscape(false);
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_LOCKED, activity.getRequestedOrientation());
+        setNativeFullscreen(false);
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT,
+                activity.getRequestedOrientation());
+        setNativeFullscreen(true);
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_LOCKED, activity.getRequestedOrientation());
+        setLandscape(true);
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
+                activity.getRequestedOrientation());
+        setNativeFullscreen(false);
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT,
+                activity.getRequestedOrientation());
+    }
+
+    private void setLandscape(boolean enabled) {
+        ReflectionHelpers.callInstanceMethod(activity, "setFullscreenLandscapeEnabled",
+                ReflectionHelpers.ClassParameter.from(boolean.class, enabled));
+    }
+
+    @Test
+    public void disabledSettingLocksEitherStartingOrientationAndRestoresItOnExit() {
+        setLandscape(false);
+        for (int orientation : new int[] {ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+                ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE}) {
+            activity.setRequestedOrientation(orientation);
+            chrome.onShowCustomView(new FrameLayout(activity), () -> { });
+            assertEquals(ActivityInfo.SCREEN_ORIENTATION_LOCKED,
+                    activity.getRequestedOrientation());
+            chrome.onHideCustomView();
+            assertEquals(orientation, activity.getRequestedOrientation());
+            setNativeFullscreen(true);
+            assertEquals(ActivityInfo.SCREEN_ORIENTATION_LOCKED,
+                    activity.getRequestedOrientation());
+            setNativeFullscreen(false);
+            assertEquals(orientation, activity.getRequestedOrientation());
+        }
+    }
+
+    private void setNativeFullscreen(boolean fullscreen) {
+        ReflectionHelpers.callInstanceMethod(activity, "setPlayerFullscreen",
+                ReflectionHelpers.ClassParameter.from(boolean.class, fullscreen));
     }
 }

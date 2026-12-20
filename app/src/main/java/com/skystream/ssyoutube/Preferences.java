@@ -15,6 +15,7 @@ public final class Preferences {
 
     public static final String DEFAULT_LANGUAGE = "en";
     public static final boolean DEFAULT_BACKGROUND_AUDIO = true;
+    public static final boolean DEFAULT_FULLSCREEN_LANDSCAPE = true;
     public static final boolean DEFAULT_PATCHED_ADBLOCKING = false;
     private static final String[] LANGUAGE_CODES = {
             "en", "ar", "bn", "zh", "nl", "fr", "de", "gu", "hi", "id", "it", "ja", "kn",
