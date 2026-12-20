@@ -202,6 +202,20 @@
                     android:textOff="@string/hide_header" />
             </LinearLayout>
 
+            <Switch
+                android:id="@+id/fullscreen_landscape_toggle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:minHeight="48dp"
+                android:text="@string/fullscreen_landscape" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/fullscreen_landscape_summary"
+                android:textSize="12sp" />
+
             <Button
                 android:id="@+id/page_element_section_toggle"
                 android:layout_width="match_parent"

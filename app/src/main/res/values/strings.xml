@@ -85,6 +85,8 @@
         <item>@string/theme_dark</item>
     </string-array>
     <string name="site_mode">Site mode</string>
+    <string name="fullscreen_landscape">Landscape in fullscreen</string>
+    <string name="fullscreen_landscape_summary">Automatically rotate fullscreen video to landscape. Turn off to keep the current rotation in fullscreen.</string>
     <string name="site_mode_mobile">Mobile site</string>
     <string name="site_mode_desktop">Desktop site</string>
     <string-array name="site_mode_options">

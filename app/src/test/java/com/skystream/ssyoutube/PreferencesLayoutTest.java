@@ -77,6 +77,18 @@ public class PreferencesLayoutTest {
     }
 
     @Test
+    public void fullscreenOrientationSettingIsAvailableOutsideCollapsedSections() throws Exception {
+        Document layout = resource("layout/dialog_preferences.xml");
+        Element toggle = byId(layout, "fullscreen_landscape_toggle");
+        assertEquals("Switch", toggle.getTagName());
+        assertEquals("@string/fullscreen_landscape", toggle.getAttributeNS(ANDROID, "text"));
+        assertEquals("48dp", toggle.getAttributeNS(ANDROID, "minHeight"));
+        for (Node node = toggle; node instanceof Element; node = node.getParentNode()) {
+            assertFalse("gone".equals(((Element) node).getAttributeNS(ANDROID, "visibility")));
+        }
+    }
+
+    @Test
     public void dropdownOptionsKeepTheirSelectionOrder() throws Exception {
         Document strings = resource("values/strings.xml");
         assertOptions(strings, "theme_options",
